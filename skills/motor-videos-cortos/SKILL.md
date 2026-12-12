@@ -35,6 +35,7 @@ Luego: `uv run "<ruta de esta skill>/recursos/motor.py" comprobar` → tiene que
   uv run "<skill>/recursos/virales.py" analizar "<enlace>" "<proyecto>/referencias/ref-1"
   ```
   Mira las hojas de fotogramas, saca gancho, estructura, ritmo y cierre. Se copia la **estructura**, nunca el contenido, la voz ni las imágenes de otro.
+  Para la referencia que más te guste, pásala también por `ver_video.py` (ver `recursos/revisar-video.md`): da movimiento y volumen segundo a segundo, útil para copiar el ritmo.
 
 ## 3. Guion
 Lee `recursos/formatos.md` y escribe `guion-N.json` siguiendo `recursos/plantilla-guion.json`:
@@ -64,7 +65,14 @@ uv run "<skill>/recursos/motor.py" portada guion-1.listo.json   (prueba rápida 
 uv run "<skill>/recursos/motor.py" crear guion-1.listo.json
 ```
 Para ver los fondos disponibles: `uv run "<skill>/recursos/motor.py" fondos muestra-fondos`.
-Un vídeo de 40 s tarda 1–3 minutos. Al terminar, saca 4–6 fotogramas con ffmpeg y míralos: textos dentro de pantalla, nada tapado por los botones de la app, subtítulos legibles.
+Un vídeo de 40 s tarda 1–3 minutos.
+
+## 5b. Revisar antes de entregar (obligatorio)
+Mira el vídeo entero con `ver_video.py` y la lista de control de `recursos/revisar-video.md`:
+```
+uv run "<skill>/recursos/ver_video.py" "<proyecto>/<salida del guion>.mp4"
+```
+Lee `linea-de-tiempo.md` y **todas** las hojas. Si sale algún tramo de 3 s o más quieto o con zoom lento, el gancho tarda más de 1,5 s en cambiar o falla el guion, corrige el guion (escenas más cortas, `zoom_fuerte`/`girar`, otro fondo o clip) y vuelve a montar. Como mucho 2 vueltas. Al entregar, di la nota (0–10) y los 3 cambios que más lo mejorarían.
 
 ## 6. Entregar
 Para cada vídeo: el mp4, la portada y un `publicar.txt` con título/descripción (1–2 líneas con gancho), 3–5 hashtags del nicho y la hora recomendada para publicar. Recuerda al usuario:

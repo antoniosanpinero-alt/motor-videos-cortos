@@ -4,6 +4,8 @@
 #   "pillow>=10.1",
 #   "imageio-ffmpeg>=0.5",
 #   "faster-whisper>=1.0",
+#   "numpy",
+#   "yt-dlp",
 # ]
 # ///
 """
@@ -14,7 +16,7 @@ mide el volumen segundo a segundo, transcribe la voz con tiempos y lo junta
 todo en una línea de tiempo (linea-de-tiempo.md) + hojas de contacto.
 
 Uso:
-    uv run ver_video.py VIDEO [--modo rapido|normal|detalle] [--salida CARPETA]
+    uv run ver_video.py VIDEO_O_ENLACE [--modo rapido|normal|detalle] [--salida CARPETA]
                               [--sin-voz] [--idioma es] [--modelo small]
 """
 import argparse, json, math, os, re, shutil, subprocess, sys
@@ -109,13 +111,18 @@ def sacar_fotogramas(video, dur, intervalo, lista_cortes, carpeta, lado, maximo)
     if dur > 0.5:
         tiempos.add(round(dur - 0.3, 2))       # último fotograma (el final importa)
     tiempos = sorted(tiempos)
-    if len(tiempos) > maximo:                  # recortar sin perder cortes
-        corte_t = {round(c + 0.15, 2) for c in lista_cortes}
-        fijos = [x for x in tiempos if x in corte_t]
-        resto = [x for x in tiempos if x not in corte_t]
-        hueco = max(0, maximo - len(fijos))
-        paso = max(1, math.ceil(len(resto) / max(hueco, 1)))
-        tiempos = sorted(fijos[:maximo] + resto[::paso][:hueco])
+    if len(tiempos) > maximo:
+        # Reparto justo: como mucho la mitad para cortes y el resto repartido por todo el vídeo,
+        # para que nunca queden huecos largos sin imagen.
+        corte_t = sorted({round(c + 0.15, 2) for c in lista_cortes if c + 0.15 < dur})
+        max_cortes = maximo // 2
+        if len(corte_t) > max_cortes:
+            paso = len(corte_t) / max_cortes
+            corte_t = [corte_t[int(i * paso)] for i in range(max_cortes)]
+        n_reg = maximo - len(corte_t)
+        reg = [round(min(0.2, dur / 2) + i * (dur - 0.5) / max(n_reg - 1, 1), 2) for i in range(n_reg)]
+        tiempos = sorted(set(reg) | set(corte_t))
+        lista_cortes = [t - 0.15 for t in corte_t]
     fotos = []
     corte_t = {round(c + 0.15, 2) for c in lista_cortes}
     for i, t in enumerate(tiempos, 1):
@@ -168,22 +175,34 @@ def silencios(video):
     fin = [float(x) for x in re.findall(r"silence_end: ([\d.]+)", err)]
     return [{"desde": round(a, 2), "hasta": round(b, 2)} for a, b in zip(ini, fin)]
 
-def transcribir(video, idioma, modelo):
+def audio_wav(video, destino):
+    """Saca el audio a WAV 16 kHz mono con ffmpeg (evita depender de PyAV)."""
+    run(["-i", str(video), "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", "-y", str(destino)])
+    return destino.exists() and destino.stat().st_size > 1000
+
+def transcribir(video, idioma, modelo, carpeta):
     try:
+        import numpy as np, wave
         from faster_whisper import WhisperModel
     except Exception as e:
         return None, f"faster-whisper no disponible ({e})"
     try:
+        wav = carpeta / "audio16k.wav"
+        if not audio_wav(video, wav):
+            return None, "no se pudo extraer el audio"
+        with wave.open(str(wav), "rb") as w:
+            datos = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16).astype(np.float32) / 32768.0
         m = WhisperModel(modelo, device="cpu", compute_type="int8")
-        segs, inf = m.transcribe(str(video), language=idioma or None, vad_filter=True,
+        segs, inf = m.transcribe(datos, language=idioma or None, vad_filter=True,
                                  word_timestamps=True)
         out = []
         for s in segs:
             out.append({"desde": round(s.start, 2), "hasta": round(s.end, 2), "texto": s.text.strip(),
                         "palabras": [{"t": round(w.start, 2), "w": w.word.strip()} for w in (s.words or [])]})
+        wav.unlink(missing_ok=True)
         return out, f"idioma detectado: {inf.language}"
     except Exception as e:
-        return None, f"no se pudo transcribir ({e})"
+        return None, f"no se pudo transcribir ({type(e).__name__}: {e})"
 
 # ---------- 5. línea de tiempo ----------
 
@@ -256,6 +275,28 @@ def linea_de_tiempo(meta, lista_cortes, fotos, hojas, vol, sil, voz, nota_voz, m
         L.append(" ".join(f"{v['s']}s:{v['lufs']}" for v in vol))
     return "\n".join(L) + "\n"
 
+# ---------- 0. descargar enlaces ----------
+
+def descargar(url, carpeta):
+    """Baja un enlace (YouTube, TikTok, Instagram…) a 1080p como máximo, con sonido, en mp4."""
+    import yt_dlp
+    carpeta.mkdir(parents=True, exist_ok=True)
+    opciones = {
+        "outtmpl": str(carpeta / "%(id)s.%(ext)s"),
+        "format": "bv*+ba/b",
+        "format_sort": ["res:1080", "ext:mp4:m4a"],
+        "merge_output_format": "mp4",
+        "ffmpeg_location": FF,
+        "noplaylist": True,
+        "quiet": True, "no_warnings": True,
+    }
+    with yt_dlp.YoutubeDL(opciones) as y:
+        inf = y.extract_info(url, download=True)
+        ruta = Path(y.prepare_filename(inf)).with_suffix(".mp4")
+    if not ruta.exists():
+        sys.exit(f"No se pudo descargar: {url}")
+    return ruta
+
 # ---------- main ----------
 
 MODOS = {  # intervalo base (s) según duración, lado de imagen, máximo de fotogramas
@@ -277,7 +318,13 @@ def main():
     a = ap.parse_args()
 
     FF = ffmpeg_bin()
-    video = Path(a.video).resolve()
+    if re.match(r"https?://", a.video):
+        print("[0/5] Descargando el enlace (máx. 1080p, con sonido)…")
+        destino = Path(a.salida).parent if a.salida else Path.cwd() / "referencias"
+        video = descargar(a.video, destino).resolve()
+        print(f"      → {video}")
+    else:
+        video = Path(a.video).resolve()
     if not video.exists():
         sys.exit(f"No existe: {video}")
     salida = Path(a.salida) if a.salida else video.parent / f"{video.stem}_analisis"
@@ -319,7 +366,7 @@ def main():
             nota = "transcripción desactivada (--sin-voz)"
         else:
             print(f"      Transcribiendo voz (whisper {a.modelo}, la 1ª vez descarga el modelo)…")
-            voz, nota = transcribir(video, a.idioma, a.modelo)
+            voz, nota = transcribir(video, a.idioma, a.modelo, salida)
             if voz is not None:
                 nota = f"{len(voz)} frases · {nota}" if voz else f"no se detecta voz · {nota}"
     print("[5/5] Escribiendo línea de tiempo…")

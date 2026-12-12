@@ -10,6 +10,7 @@ uv run "<skill>/recursos/ver_video.py" "<carpeta>/VIDEO.mp4" --modo normal
 - Deja `VIDEO_analisis/` junto al vídeo: `linea-de-tiempo.md`, `hojas/` (12 fotogramas por imagen) y `fotogramas/`.
 - `--sin-voz` si el vídeo no lleva voz o hay prisa. `--modo detalle` para mirar manos, textos pequeños o fallos finos de IA.
 - La 1ª vez descarga el modelo de voz (~500 MB): avísalo.
+- En Windows, si `uv` no puede instalar Python dentro de la app de Claude: `set UV_PYTHON_INSTALL_DIR=%USERPROFILE%\.uv\python` y repite.
 
 ## Cómo mirar (sin saltarse pasos)
 1. Lee `linea-de-tiempo.md` entero.
@@ -41,7 +42,7 @@ uv run "<skill>/recursos/ver_video.py" "<carpeta>/VIDEO.mp4" --modo normal
 
 ## Analizar vídeos de referencia
 `ver_video.py` también sirve para referencias (más detalle que `virales.py analizar`: movimiento y volumen por segundo
-y fotogramas cada pocos décimas). Descarga el vídeo con `uvx yt-dlp -f "mp4/best" -o ref.%(ext)s "ENLACE"` y pásalo.
+y fotogramas cada pocos décimas). Pásale directamente el enlace (YouTube, TikTok, Instagram): lo descarga solo a 1080p con sonido.
 Saca la estructura plano a plano y la receta replicable; copia estructuras, nunca contenido.
 
 ## Límites

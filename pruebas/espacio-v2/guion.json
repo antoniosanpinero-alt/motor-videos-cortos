@@ -1,0 +1,89 @@
+{
+  "salida": "espacio-v2.mp4",
+  "voz": {
+    "activar": true,
+    "voz": "es-ES-AlvaroNeural",
+    "velocidad": "+10%",
+    "sin_voz_si_falla": true
+  },
+  "subtitulos": true,
+  "barra_progreso": true,
+  "fondo": {
+    "tipo": "particulas",
+    "paleta": "noche"
+  },
+  "fuentes": [
+    "nasa",
+    "wikimedia",
+    "openverse"
+  ],
+  "escenas": [
+    {
+      "buscar": "Venus Mariner",
+      "movimiento": "girar",
+      "texto": "4 datos del espacio que te van a romper la cabeza",
+      "estilo": "gancho",
+      "posicion": "centro",
+      "locucion": "Cuatro datos del espacio que te van a romper la cabeza.",
+      "duracion": 2.4
+    },
+    {
+      "buscar": "Venus Magellan globe",
+      "movimiento": "girar",
+      "texto": "#1",
+      "estilo": "numero",
+      "posicion": "arriba",
+      "locucion": "En Venus, un día dura más que un año entero."
+    },
+    {
+      "buscar": "Venus surface radar",
+      "movimiento": "zoom_in",
+      "texto": "Día: 243 días. Año: 225 días",
+      "estilo": "dato",
+      "posicion": "arriba",
+      "locucion": "Tarda doscientos cuarenta y tres días en girar sobre sí mismo, y solo doscientos veinticinco en dar la vuelta al Sol."
+    },
+    {
+      "buscar": "sun solar dynamics observatory",
+      "buscar_video": true,
+      "texto": "#2",
+      "estilo": "numero",
+      "posicion": "arriba",
+      "locucion": "La luz del Sol que ves ahora salió de allí hace unos ocho minutos.",
+      "desde": 45
+    },
+    {
+      "buscar": "pulsar neutron star artist concept",
+      "movimiento": "zoom_fuerte",
+      "texto": "#3",
+      "estilo": "numero",
+      "posicion": "arriba",
+      "locucion": "Una cucharadita de estrella de neutrones pesaría miles de millones de toneladas."
+    },
+    {
+      "buscar": "Saturn Cassini portrait",
+      "movimiento": "izquierda",
+      "texto": "#4",
+      "estilo": "numero",
+      "posicion": "arriba",
+      "locucion": "Saturno es tan poco denso que, en una bañera gigante, flotaría."
+    },
+    {
+      "buscar": "Earth from space blue marble",
+      "movimiento": "girar",
+      "texto": "¿Cuál te ha sorprendido más?",
+      "estilo": "pregunta",
+      "posicion": "centro",
+      "locucion": "¿Cuál te ha sorprendido más? Te leo en comentarios."
+    },
+    {
+      "buscar": "Hubble galaxy",
+      "movimiento": "zoom_out",
+      "texto": "Sígueme para la parte 2",
+      "estilo": "cta",
+      "posicion": "centro",
+      "locucion": "Y sígueme, que el siguiente dato es todavía más raro.",
+      "duracion": 2.5
+    }
+  ]
+}

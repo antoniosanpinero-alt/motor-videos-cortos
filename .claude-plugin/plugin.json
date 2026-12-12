@@ -1,0 +1,18 @@
+{
+  "name": "motor-videos-cortos",
+  "displayName": "Motor vídeos cortos",
+  "version": "0.2.0",
+  "description": "Crea vídeos cortos verticales virales (TikTok, Reels, Shorts) sobre cualquier tema, sin grabar ni salir en cámara: guion con gancho, voz IA gratis, subtítulos, textos animados y fondos generados.",
+  "author": {
+    "name": "Antonio"
+  },
+  "keywords": [
+    "shorts",
+    "reels",
+    "tiktok",
+    "vídeo vertical",
+    "viral",
+    "voz en off",
+    "subtítulos"
+  ]
+}

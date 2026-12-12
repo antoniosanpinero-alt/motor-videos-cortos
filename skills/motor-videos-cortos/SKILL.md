@@ -1,0 +1,78 @@
+---
+name: motor-videos-cortos
+description: Crea vídeos cortos verticales (9:16) pensados para hacerse virales en TikTok, Instagram Reels y YouTube Shorts, sobre cualquier tema y sin grabar nada ni salir en cámara. Elige un formato viral probado (lista, dato curioso, historia, mito o realidad, pregunta), escribe el guion con gancho, pone voz en off IA gratis, subtítulos palabra a palabra, textos animados y fondos animados generados por código, y deja el texto de publicación con hashtags. Úsala cuando pidan "hazme un short/reel/tiktok de…", "vídeo corto viral sobre…", "vídeos para mi canal de curiosidades", "contenido sin mostrar la cara", "serie de vídeos cortos". Para anuncios de un producto en TikTok Shop usa el motor anuncios TikTok.
+---
+
+# Motor vídeos cortos
+
+## Qué hace
+Convierte un tema en uno o varios vídeos verticales de 20 a 60 s listos para subir: gancho en los 2 primeros segundos, voz en off, subtítulos palabra a palabra, textos animados, barra de progreso y un cierre que invita a comentar o seguir. **Cada escena enseña lo que se está diciendo:** si el usuario no tiene fotos o clips, el motor los busca solo en bancos libres de derechos (NASA, Wikimedia Commons, Openverse y, con clave gratis, Pexels) y los anima (zoom, paneo, giro lento). Si una escena no encuentra nada, usa un fondo animado generado con código. Cuesta 0 €.
+
+Habla con el usuario en su idioma (por defecto, español de España), con frases cortas y sin tecnicismos.
+
+## 0. Preparar el ordenador (solo la primera vez)
+Necesita **uv**, un programa pequeño que descarga solo Python, ffmpeg y lo demás. Comprueba `uv --version`. Si no está, explícale qué es en una frase y, con su permiso, instálalo:
+- Windows (PowerShell): `powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"`
+- Mac o Linux: `curl -LsSf https://astral.sh/uv/install.sh | sh`
+
+Luego: `uv run "<ruta de esta skill>/recursos/motor.py" comprobar` → tiene que acabar en `TODO LISTO`.
+
+> Montar el vídeo exige ejecutar comandos (Claude Code o Cowork). En un chat sin acceso al ordenador, entrega solo guiones y textos y explica cómo montarlo después.
+
+## 1. Entrevista (un solo mensaje; no repitas lo que ya te haya dado)
+1. **Tema o nicho** del canal (curiosidades, historia, deporte, motivación, terror, finanzas personales, ciencia, su negocio…) y, si lo tiene, un tema concreto para este vídeo.
+2. **Cuántos vídeos** (por defecto 3, cada uno con gancho y formato distintos).
+3. **Formato** (si no lo sabe, elígelo tú con `recursos/formatos.md`).
+4. **Voz:** chico, chica o sin voz. Idioma y acento.
+5. **Material propio (opcional):** fotos o clips suyos con derechos. Si no tiene, fondos generados.
+6. **¿Busco virales** de su nicho para copiar gancho y estructura? (Recomiéndalo la primera vez.)
+
+## 2. Investigar
+- **Datos:** todo dato que salga en el vídeo tiene que ser verdad. Si tienes búsqueda web, comprueba cada cifra en al menos una fuente fiable; si no puedes comprobarla, no la uses o dilo como "se calcula que…". Nunca inventes datos, citas ni estudios.
+- **Virales (si dijo que sí):**
+  ```
+  uv run "<skill>/recursos/virales.py" buscar "<nicho> shorts"
+  uv run "<skill>/recursos/virales.py" analizar "<enlace>" "<proyecto>/referencias/ref-1"
+  ```
+  Mira las hojas de fotogramas, saca gancho, estructura, ritmo y cierre. Se copia la **estructura**, nunca el contenido, la voz ni las imágenes de otro.
+
+## 3. Guion
+Lee `recursos/formatos.md` y escribe `guion-N.json` siguiendo `recursos/plantilla-guion.json`:
+- Escena 1 = **gancho** (estilo `gancho`, posición `centro`, ≤ 2,5 s, ≤ 10 palabras).
+- Cada escena = una idea. Locuciones cortas (8–20 palabras). Ritmo ≈ 2,6 palabras por segundo.
+- Cambia de fondo o paleta cada 1–2 escenas para que haya movimiento visual.
+- Estilos de texto: `gancho`, `numero` (#1, 2/5), `dato` (cifra clave), `pregunta`, `normal`, `cta`, `aviso`.
+- Cierre: pregunta para comentarios o "sígueme para la parte 2", y si se puede, una frase que enlace con el principio (bucle).
+- Duración total: 20–45 s (hasta 60 s solo para historias).
+
+Enséñale al usuario el guion en texto (gancho + locución por escenas) **antes de montar**, y cambia lo que pida.
+
+## 4. Imágenes de cada escena (gasta pocos tokens)
+No busques imágenes tú navegando: lo hace `imagenes.py`.
+1. En cada escena del guion que no tenga `imagen`/`video` propio, escribe `"buscar": "<2-4 palabras EN INGLÉS de lo que se ve>"` (p. ej. `"Venus planet"`, `"Saturn Cassini"`, `"ancient Rome forum"`). Para clip en movimiento añade `"buscar_video": true`. Espacio y ciencia: `"fuentes": ["nasa", "wikimedia", "openverse"]`.
+2. Ejecuta: `uv run "<skill>/recursos/imagenes.py" guion guion-1.json`
+3. Mira **solo** `hoja-escenas.jpg` (una miniatura por escena). Si alguna no encaja (no muestra lo que se dice, tiene texto incrustado, es un gráfico), cambia su `buscar` y repite solo esa: `... guion guion-1.json --rehacer 3,5`. Las demás se reutilizan sin volver a buscar.
+4. Si un vídeo encontrado empieza con títulos, pon `"desde": <segundo>` en la escena.
+5. Se monta `guion-1.listo.json` (el que genera el programa). Los créditos quedan en `creditos.txt`.
+
+Movimientos para fotos: `zoom_in`, `zoom_out`, `izquierda`, `derecha`, `arriba`, `abajo`, `zoom_fuerte`, `girar` (planetas y objetos redondos). Vídeos: `"ajuste": "completo"` (por defecto, se ve entero) o `"llenar"` (recorta los lados).
+Pexels (stock de personas, ciudades, comida…) necesita una clave gratis del propio usuario en la variable `PEXELS_API_KEY`; si no la tiene, se salta solo.
+
+## 5. Montar
+```
+uv run "<skill>/recursos/motor.py" portada guion-1.listo.json   (prueba rápida de la primera escena)
+uv run "<skill>/recursos/motor.py" crear guion-1.listo.json
+```
+Para ver los fondos disponibles: `uv run "<skill>/recursos/motor.py" fondos muestra-fondos`.
+Un vídeo de 40 s tarda 1–3 minutos. Al terminar, saca 4–6 fotogramas con ffmpeg y míralos: textos dentro de pantalla, nada tapado por los botones de la app, subtítulos legibles.
+
+## 6. Entregar
+Para cada vídeo: el mp4, la portada y un `publicar.txt` con título/descripción (1–2 líneas con gancho), 3–5 hashtags del nicho y la hora recomendada para publicar. Recuerda al usuario:
+- Marcar el vídeo como **contenido generado con IA** cuando la voz sea sintética (TikTok, YouTube e Instagram lo piden).
+- Créditos: copia en la descripción los de `creditos.txt` que lo pidan (licencias CC BY). Las de la NASA no lo exigen, pero no puede parecer que la NASA respalda el vídeo.
+- Música: solo la de la biblioteca de la propia app o una con derechos. El motor no trae música.
+
+## Si algo falla
+- `ERROR al generar la voz`: no hay internet o el servicio de voz no responde. Reintenta; para una prueba sin voz pon `"sin_voz_si_falla": true` en `voz`.
+- Texto que se sale o queda pequeño: acorta la frase (máximo ~8 palabras por texto en pantalla).
+- Un clip o foto no carga: revisa la ruta (relativa a la carpeta del guion).

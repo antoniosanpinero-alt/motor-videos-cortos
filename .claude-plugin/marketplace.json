@@ -1,0 +1,14 @@
+{
+  "name": "motor-videos-cortos",
+  "description": "Motor vídeos cortos, de la tienda de motores de Antonio",
+  "owner": {
+    "name": "Antonio"
+  },
+  "plugins": [
+    {
+      "name": "motor-videos-cortos",
+      "source": "./",
+      "description": "Crea vídeos cortos verticales virales (TikTok, Reels, Shorts) sobre cualquier tema, sin grabar ni salir en cámara: guion con gancho, voz IA gratis, subtítulos, textos animados y fondos generados."
+    }
+  ]
+}

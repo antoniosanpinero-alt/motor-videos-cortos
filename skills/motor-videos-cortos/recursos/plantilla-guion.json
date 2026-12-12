@@ -1,0 +1,49 @@
+{
+  "salida": "video.mp4",
+  "voz": { "activar": true, "voz": "es-ES-AlvaroNeural", "velocidad": "+10%", "sin_voz_si_falla": false },
+  "subtitulos": true,
+  "barra_progreso": true,
+  "fondo": { "tipo": "particulas", "paleta": "noche" },
+  "musica": null,
+  "volumen_musica": 0.18,
+  "escenas": [
+    {
+      "texto": "Gancho: 3-7 palabras que obliguen a quedarse",
+      "estilo": "gancho",
+      "posicion": "centro",
+      "locucion": "Lo que dice la voz en los primeros 2 segundos.",
+      "duracion": 2.2
+    },
+    {
+      "buscar": "Venus planet",
+      "movimiento": "girar",
+      "texto": "#1",
+      "estilo": "numero",
+      "posicion": "arriba",
+      "locucion": "Primer punto de la lista.",
+      "fondo": { "tipo": "rejilla", "paleta": "neon" }
+    },
+    {
+      "imagen": "fotos/opcional.jpg",
+      "movimiento": "zoom_in",
+      "texto": "Dato clave en pantalla",
+      "estilo": "dato",
+      "posicion": "arriba",
+      "locucion": "Escena con foto propia del usuario (opcional)."
+    },
+    {
+      "video": "clips/opcional.mp4",
+      "desde": 0,
+      "texto": "¿Y tú qué harías?",
+      "estilo": "pregunta",
+      "posicion": "arriba",
+      "locucion": "Escena con clip propio del usuario (opcional)."
+    },
+    {
+      "texto": "Sígueme para la parte 2",
+      "estilo": "cta",
+      "posicion": "centro",
+      "locucion": "Cierre que enlaza con el principio para que el vídeo se vea en bucle."
+    }
+  ]
+}

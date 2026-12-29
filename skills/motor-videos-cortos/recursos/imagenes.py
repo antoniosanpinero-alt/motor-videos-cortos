@@ -45,6 +45,9 @@ FUENTES_DEFECTO = ["pexels", "wikimedia", "openverse"]
 ESPACIO = re.compile(r"\b(nasa|space|planet|moon|lunar|sun|solar|star|galax\w*|nebula|astronaut|rocket|shuttle|apollo|hubble|webb|"
                      r"mars|venus|jupiter|saturn|mercury|neptune|uranus|pluto|asteroid|comet|orbit|satellite|telescope|cosmos|universe|"
                      r"black hole|cassini|voyager|iss|earth from|eclipse|supernova|pulsar|milky way|spacewalk|spacex|sputnik)", re.I)
+# Mapas, dibujos y recortes sin fondo quedan mal a pantalla completa
+GRAFICO = re.compile(r"\b(map|maps|diagram|chart|graph|logo|icon|clip ?art|vector|illustration|drawing|labell?ed|annotated|"
+                     r"transparent|infographic|poster|patch|svg|png)\b", re.I)
 DESCANSO: dict[str, str] = {}  # fuentes que han dicho "demasiadas peticiones": no se insiste en esta ejecución
 REHACER: set[int] = set()  # escenas que se vuelven a buscar aunque ya tengan medio (--rehacer 1,5)
 LICENCIAS_OK = {"cc0", "pdm", "by", "by-sa", "public domain", "cc by", "cc by-sa", "cc-by", "cc-by-sa"}
@@ -108,7 +111,15 @@ def de_wikimedia(q: str, video: bool, n: int):
         "action": "query", "generator": "search", "gsrsearch": f"{q} filetype:bitmap", "gsrnamespace": 6,
         "gsrlimit": n * 2, "prop": "imageinfo", "iiprop": "url|size|extmetadata", "iiurlwidth": 1600,
         "format": "json"})
-    d = pedir_json(f"https://commons.wikimedia.org/w/api.php?{qs}")
+    for intento in (0, 1, 2):
+        d = pedir_json(f"https://commons.wikimedia.org/w/api.php?{qs}")
+        if "error" not in d:
+            break
+        # a ratos contesta "Search is currently too busy": no es que no haya fotos, hay que esperar un poco
+        if intento == 2:
+            raise RuntimeError(d["error"].get("code", "error"))
+        print("  · wikimedia: el buscador está saturado, espero 6 s...", flush=True)
+        time.sleep(6)
     out = []
     for p in sorted(d.get("query", {}).get("pages", {}).values(), key=lambda p: p.get("index", 0)):
         ii = p["imageinfo"][0]
@@ -176,7 +187,19 @@ def de_nasa(q: str, video: bool, n: int):
 FUENTES = {"pexels": de_pexels, "wikimedia": de_wikimedia, "openverse": de_openverse, "nasa": de_nasa}
 
 
+def palabras_clave(q: str) -> list[str]:
+    return [p for p in re.findall(r"\w+", q.lower()) if len(p) > 2 and p not in ("the", "and", "from", "with")]
+
+
+def acierto(c: dict) -> float:
+    """De 0 a 1: cuántas palabras de lo que se ha pedido salen en el título."""
+    titulo = (c.get("titulo") or "").lower()
+    pal = palabras_clave(c.get("q", ""))
+    return sum(p.rstrip("s") in titulo for p in pal) / len(pal) if pal else 1.0
+
+
 def buscar(q: str, video: bool = False, n: int = 6, fuentes: list[str] | None = None):
+    dudosas: list[dict] = []
     lista = fuentes or FUENTES_DEFECTO + (["nasa"] if ESPACIO.search(q) else [])
     for f in lista:
         if f in DESCANSO:
@@ -187,13 +210,16 @@ def buscar(q: str, video: bool = False, n: int = 6, fuentes: list[str] | None = 
             limite = getattr(ex, "code", None) == 429
             if limite:
                 DESCANSO[f] = "límite"
-            print(f"  · {f}: {'límite de peticiones alcanzado' if limite else f'no responde ({type(ex).__name__})'}, pruebo la siguiente")
+            motivo = "límite de peticiones alcanzado" if limite else f"no responde ({ex if isinstance(ex, RuntimeError) else type(ex).__name__})"
+            print(f"  · {f}: {motivo}, pruebo la siguiente")
             continue
         for puesto, c in enumerate(res):
             c["puesto"], c["q"] = puesto, q
-        if res:
-            return res
-    return []
+        # si en esta fuente nada lleva en el título lo que se pide, se mira también en la siguiente
+        if any(acierto(c) >= 0.5 and not GRAFICO.search(c.get("titulo") or "") for c in res):
+            return res + dudosas
+        dudosas += res
+    return dudosas
 
 
 # ----------------------------------------------------------------- descargas y hojas
@@ -213,7 +239,10 @@ def descargar(c: dict, destino: Path) -> Path | None:
     if c["tipo"] == "imagen":
         try:
             from io import BytesIO
-            im = ImageOps.exif_transpose(Image.open(BytesIO(datos))).convert("RGB")
+            im = ImageOps.exif_transpose(Image.open(BytesIO(datos)))
+            if im.mode in ("RGBA", "LA") and im.getchannel("A").getextrema()[0] < 250:
+                return None  # recorte sin fondo: no es una foto
+            im = im.convert("RGB")
             c["ancho"], c["alto"] = im.size
             if im.width < 500 or im.height < 500:
                 return None  # demasiado pequeña para 1080x1920
@@ -276,9 +305,9 @@ def hoja(rutas: list[tuple[str, Path | None]], salida: Path, desde: dict | None 
 
 def puntuar(c: dict) -> float:
     # manda que sea lo que se ha pedido (orden del buscador y palabras del título); el tamaño y la forma desempatan
-    titulo = (c.get("titulo") or "").lower()
-    palabras = [p for p in re.findall(r"\w+", c.get("q", "").lower()) if len(p) > 2]
-    nota = 1.5 * sum(p in titulo for p in palabras) / max(1, len(palabras)) - 0.15 * c.get("puesto", 0)
+    nota = 1.5 * acierto(c) - 0.15 * c.get("puesto", 0)
+    if GRAFICO.search(c.get("titulo") or "") and not GRAFICO.search(c.get("q", "")):
+        nota -= 1.0
     if c.get("ancho") and c.get("alto"):
         ratio = c["alto"] / c["ancho"]
         nota += 0.4 * min(c["ancho"] * c["alto"], 4e6) / 4e6 + (0.3 if ratio > 1.2 else 0.0)
@@ -291,7 +320,7 @@ def orden_guion(ruta: Path):
     raiz = ruta.parent
     medios = raiz / "medios"
     medios.mkdir(exist_ok=True)
-    creditos, mini = [], []
+    creditos, mini, dudosas = [], [], []
     for i, e in enumerate(guion["escenas"], 1):
         if e.get("imagen") or e.get("video"):
             propio = raiz / (e.get("imagen") or e.get("video"))
@@ -337,6 +366,10 @@ def orden_guion(ruta: Path):
             mini.append((str(i), None))
             continue
         c, r = elegido
+        duda = acierto(c) < 0.5
+        print(f"  · {c['fuente']}: «{c['titulo'][:90]}»{'  <- DUDOSA: el título no dice lo que se buscaba' if duda else ''}")
+        if duda:
+            dudosas.append(str(i))
         if c["tipo"] == "video" and "desde" not in e:
             e["desde"] = sin_titulos(r)
         e[c["tipo"]] = str(r.relative_to(raiz)).replace("\\", "/")
@@ -358,7 +391,9 @@ def orden_guion(ruta: Path):
     if vacias:
         print(f"AVISO: escenas sin imagen: {', '.join(vacias)}. Cambia su \"buscar\" y usa --rehacer {','.join(vacias)}"
               + ("" if os.environ.get("PEXELS_API_KEY") else ", o pide al usuario una clave gratis de pexels.com/api (PEXELS_API_KEY)."))
-    print(f"LISTO: {listo.name}, creditos.txt y hoja-escenas.jpg (revisa la hoja antes de montar)")
+    if dudosas:
+        print(f"AVISO: escenas dudosas: {', '.join(dudosas)}. Míralas las primeras en la hoja; si no encajan, cambia \"buscar\" y usa --rehacer {','.join(dudosas)}")
+    print(f"LISTO: {listo.name}, creditos.txt y hoja-escenas.jpg. FALTA: mirar la hoja escena por escena ANTES de montar.")
 
 
 def orden_buscar(q: str, carpeta: Path, video: bool, fuentes: list[str] | None):

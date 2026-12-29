@@ -405,7 +405,7 @@ def caja_texto(texto: str, estilo: str) -> Image.Image:
         while True:
             f = fuente("Anton-Regular.ttf", tam)
             lineas = partir(texto, f, ancho_max)
-            if len(lineas) <= 3 or tam <= 70:
+            if (len(lineas) <= 3 and all(f.getlength(l) <= ancho_max for l in lineas)) or tam <= 54:
                 break
             tam -= 8
         alto_l = int(tam * 1.12)
@@ -421,12 +421,21 @@ def caja_texto(texto: str, estilo: str) -> Image.Image:
 
     if estilo == "numero":
         # contador gigante de las listas: "#3", "3/5", "Nº 1"
-        f = fuente("Anton-Regular.ttf", 300)
-        tw = f.getlength(texto)
-        img = Image.new("RGBA", (int(tw) + 80, 380), (0, 0, 0, 0))
+        # con más texto ("#2 Saturno") la letra baja hasta que cabe, en dos líneas como mucho
+        tam = 300
+        while True:
+            f = fuente("Anton-Regular.ttf", tam)
+            lineas = partir(texto, f, ancho_max - 20)
+            if (len(lineas) <= 2 and tam * len(lineas) <= 320 and all(f.getlength(l) <= ancho_max - 20 for l in lineas)) or tam <= 60:
+                break
+            tam -= 10
+        alto_l = int(tam * 1.14)
+        img = Image.new("RGBA", (int(max(f.getlength(l) for l in lineas)) + 80, alto_l * len(lineas) + 40), (0, 0, 0, 0))
         d = ImageDraw.Draw(img)
-        d.text((48, 28), texto, font=f, fill=(0, 0, 0, 150))
-        d.text((40, 20), texto, font=f, fill=AMARILLO + (255,), stroke_width=10, stroke_fill=(0, 0, 0, 255))
+        for i, l in enumerate(lineas):
+            x, y = (img.width - f.getlength(l)) / 2, 20 + i * alto_l
+            d.text((x + 8, y + 8), l, font=f, fill=(0, 0, 0, 150))
+            d.text((x, y), l, font=f, fill=AMARILLO + (255,), stroke_width=10, stroke_fill=(0, 0, 0, 255))
         return img
 
     colores = {
@@ -439,8 +448,12 @@ def caja_texto(texto: str, estilo: str) -> Image.Image:
     }
     fondo, color = colores.get(estilo, colores["normal"])
     tam = {"precio": 92, "dato": 84, "pregunta": 80, "cta": 76}.get(estilo, 70)
-    f = fuente("Montserrat.ttf", tam, "ExtraBold")
-    lineas = partir(texto, f, ancho_max - 80)
+    while True:
+        f = fuente("Montserrat.ttf", tam, "ExtraBold")
+        lineas = partir(texto, f, ancho_max - 80)
+        if all(f.getlength(l) <= ancho_max - 80 for l in lineas) or tam <= 40:
+            break
+        tam -= 4
     alto_l = int(tam * 1.25)
     pad_x, pad_y = 34, 20
     anchos = [f.getlength(l) for l in lineas]

@@ -221,6 +221,10 @@ def analizar(origen: str, carpeta: Path, con_voz: bool = True):
     print(f"LISTO: {carpeta / 'analisis.md'}")
 
 
+for _s in (sys.stdout, sys.stderr):  # la consola de Windows no siempre entiende tildes y símbolos
+    if hasattr(_s, "reconfigure"):
+        _s.reconfigure(encoding="utf-8", errors="replace")
+
 if __name__ == "__main__":
     a = sys.argv[1:]
     if len(a) >= 2 and a[0] == "buscar":

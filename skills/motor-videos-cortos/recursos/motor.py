@@ -146,6 +146,32 @@ def generar_voz(texto: str, voz: str, velocidad: str, carpeta: Path, nombre: str
     return audio, palabras
 
 
+def voz_local(frases: list[dict], cfg: dict, carpeta: Path) -> None:
+    """Voz hecha en este ordenador (voz_local.py). frases = [{"texto", "wav"}]; deja al lado un .json con los tiempos."""
+    lote = carpeta / "lote-voz.json"
+    lote.write_text(json.dumps({"voz": cfg.get("voz"), "velocidad": cfg.get("velocidad", "+8%"), "frases": frases},
+                               ensure_ascii=False), encoding="utf-8")
+    uv = os.environ.get("UV") or shutil.which("uv")
+    if not uv:
+        sys.exit("ERROR: no encuentro uv para generar la voz local. Lanza este programa con 'uv run'.")
+    if subprocess.run([uv, "run", "-q", str(AQUI / "voz_local.py"), str(lote)]).returncode != 0:
+        sys.exit("ERROR: tampoco se pudo generar la voz local. Revisa internet (la primera vez descarga 120 MB) o monta sin voz.")
+
+
+def generar_voces(textos: dict[int, str], cfg: dict, carpeta: Path) -> dict[int, tuple]:
+    """Voz de todas las escenas. Si la online falla en alguna, se hacen TODAS con la local para que no cambie de voz a mitad."""
+    if cfg.get("proveedor", "edge") != "local":
+        try:
+            return {i: generar_voz(t, cfg.get("voz", "es-ES-AlvaroNeural"), cfg.get("velocidad", "+8%"), carpeta, f"voz{i}")
+                    for i, t in textos.items()}
+        except Exception as ex:
+            print(f"AVISO: la voz online no responde ({type(ex).__name__}). Uso la voz local de reserva.", flush=True)
+    frases = [{"texto": t, "wav": str(carpeta / f"voz{i}.wav")} for i, t in textos.items()]
+    voz_local(frases, cfg, carpeta)
+    return {i: (leer_wav(carpeta / f"voz{i}.wav"), json.loads((carpeta / f"voz{i}.json").read_text(encoding="utf-8")))
+            for i in textos}
+
+
 async def _listar_voces(idioma: str):
     import edge_tts
 
@@ -171,12 +197,12 @@ def cubrir(im: Image.Image, w: int, h: int) -> Image.Image:
     return ImageOps.fit(im, (w, h), Image.LANCZOS)
 
 
-def lienzo_escena(im: Image.Image, margen: float) -> Image.Image:
-    """Imagen del producto en vertical. Si la foto es vertical, la llena;
-    si es cuadrada o apaisada, la pone centrada sobre su propio fondo desenfocado."""
+def lienzo_escena(im: Image.Image, margen: float, ajuste: str = "llenar") -> Image.Image:
+    """Foto en vertical. "llenar" ocupa toda la pantalla (recorta los lados);
+    "completo" la enseña entera, centrada sobre su propio fondo desenfocado."""
     cw, ch = int(W * margen), int(H * margen)
     ratio = im.height / im.width
-    if ratio > 1.45:
+    if ratio > 1.45 or (ajuste == "llenar" and im.height >= 700):
         return cubrir(im, cw, ch)
     fondo = cubrir(im, cw // 4, ch // 4).filter(ImageFilter.GaussianBlur(18)).resize((cw, ch), Image.BILINEAR)
     fondo = Image.blend(fondo, Image.new("RGB", fondo.size, (0, 0, 0)), 0.35)
@@ -210,6 +236,7 @@ MOVIMIENTOS = {
     "zoom_fuerte": (1.00, 1.30, 0, 0, 0, 0),
 }
 MARGEN = 1.12
+DETALLE = 1.4  # el lienzo se guarda más grande para poder acercarse sin que se vea borroso
 
 
 def fotograma_imagen(lienzo: Image.Image, mov: str, p: float, golpe: float) -> Image.Image:
@@ -225,12 +252,36 @@ def fotograma_imagen(lienzo: Image.Image, mov: str, p: float, golpe: float) -> I
     e = ease_in_out(p)
     z = (z0 + (z1 - z0) * e) * (1 + 0.06 * golpe)
     cw, ch = lienzo.size
-    vw, vh = W / z, H / z  # ventana en píxeles del lienzo (el lienzo mide MARGEN veces la pantalla)
+    esc = cw / (W * MARGEN)
+    vw, vh = W / z * esc, H / z * esc  # ventana en píxeles del lienzo (el lienzo mide MARGEN veces la pantalla)
     libre_x, libre_y = cw - vw, ch - vh
     cx = cw / 2 + (x0 + (x1 - x0) * e) * libre_x * 0.5
     cy = ch / 2 + (y0 + (y1 - y0) * e) * libre_y * 0.5
     caja = (cx - vw / 2, cy - vh / 2, cx + vw / 2, cy + vh / 2)
     return lienzo.resize((W, H), Image.BILINEAR, box=caja)
+
+
+# Una foto quieta más de 2-3 s aburre: se trocea en planos con encuadres distintos, como si hubiera varias cámaras.
+#              zoom, dx, dy (fracción del sobrante)
+REENCUADRES = [(1.40, -0.45, -0.35), (1.18, 0.35, 0.20), (1.55, 0.30, -0.25), (1.28, -0.30, 0.30)]
+SEG_PLANO = 1.9  # segundos por plano
+
+
+def planos_de(e: dict, guion: dict) -> int:
+    if e["lienzo"] is None or e.get("movimiento") == "quieto" or not e.get("cortes", guion.get("cortes_auto", True)):
+        return 1
+    return max(1, round(e["dur"] / SEG_PLANO)) if e["dur"] >= 2.8 else 1
+
+
+def fotograma_reencuadre(lienzo: Image.Image, k: int, p: float, golpe: float) -> Image.Image:
+    z, dx, dy = REENCUADRES[(k - 1) % len(REENCUADRES)]
+    z *= (1 + 0.07 * p) * (1 + 0.06 * golpe)
+    cw, ch = lienzo.size
+    esc = cw / (W * MARGEN)
+    vw, vh = W / z * esc, H / z * esc
+    cx = cw / 2 + dx * (cw - vw) * 0.5
+    cy = ch / 2 + dy * (ch - vh) * 0.5
+    return lienzo.resize((W, H), Image.BILINEAR, box=(cx - vw / 2, cy - vh / 2, cx + vw / 2, cy + vh / 2))
 
 
 def hex_a_rgb(c) -> tuple:
@@ -310,7 +361,7 @@ class LectorVideo:
                   f"boxblur=24:2,eq=brightness=-0.12[fondo];[b]scale={W}:-2[frente];"
                   f"[fondo][frente]overlay=(W-w)/2:(H-h)/2-80,fps={FPS}")
         self.p = subprocess.Popen(
-            [ffmpeg_exe(), "-loglevel", "error", "-ss", str(desde), "-i", str(ruta), "-filter_complex", vf,
+            [ffmpeg_exe(), "-loglevel", "error", "-stream_loop", "-1", "-ss", str(desde), "-i", str(ruta), "-filter_complex", vf,
              "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
             stdout=subprocess.PIPE,
         )
@@ -464,7 +515,7 @@ class Subtitulos:
                 return
 
     def _render(self, g, activa):
-        pals = [quitar_emojis(p["w"]).upper() for p in g]
+        pals = [quitar_emojis(p["w"]).upper().rstrip(".,;:") for p in g]
         esp = self.f.getlength(" ")
         anchos = [self.f.getlength(p) for p in pals]
         total = sum(anchos) + esp * (len(pals) - 1)
@@ -484,6 +535,46 @@ class Subtitulos:
         return img
 
 
+# ----------------------------------------------------------------- efectos de sonido (hechos con código, sin derechos)
+def _env(n, ataque, caida):
+    t = np.linspace(0, 1, n)
+    return np.minimum(t / max(ataque, 1e-3), 1) * np.exp(-t * caida)
+
+
+def sfx_whoosh(dur=0.38):
+    n = int(dur * SR)
+    rng = np.random.default_rng(7)
+    ruido = rng.standard_normal(n).astype(np.float32)
+    # filtro paso bajo que se abre y se cierra: suena a "fiu"
+    salida = np.zeros(n, dtype=np.float32)
+    acc = 0.0
+    corte = 0.02 + 0.25 * np.sin(np.linspace(0, np.pi, n)) ** 2
+    for i in range(n):
+        acc += corte[i] * (ruido[i] - acc)
+        salida[i] = acc
+    t = np.linspace(0, 1, n)
+    return (salida * np.sin(np.pi * t) ** 1.5 * 0.9).astype(np.float32)
+
+
+def sfx_pop(dur=0.09):
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    f = 900 * np.exp(-t * 25) + 250
+    return (np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 45) * 0.5).astype(np.float32)
+
+
+def sfx_ding(dur=0.7):
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    s = np.sin(2 * np.pi * 1318.5 * t) + 0.6 * np.sin(2 * np.pi * 1760 * t) + 0.3 * np.sin(2 * np.pi * 2637 * t)
+    return (s * np.exp(-t * 6) * 0.25).astype(np.float32)
+
+
+def poner(pista: np.ndarray, sonido: np.ndarray, t: float, vol: float = 1.0):
+    a = max(0, int(t * SR))
+    seg = sonido[: max(0, len(pista) - a)]
+    pista[a:a + len(seg)] += seg * vol
+
 # ----------------------------------------------------------------- montaje
 def crear(ruta_guion: Path, solo_portada: bool = False):
     guion = json.loads(ruta_guion.read_text(encoding="utf-8"))
@@ -495,25 +586,17 @@ def crear(ruta_guion: Path, solo_portada: bool = False):
     tmp = Path(tempfile.mkdtemp(prefix="corto_"))
 
     # 1. Voz por escena -> duración real de cada escena
+    # (la portada no necesita voz: así sale al momento)
     escenas = []
+    textos = {i: e["locucion"] for i, e in enumerate(guion["escenas"]) if e.get("locucion")}
+    voces = generar_voces(textos, voz_cfg, tmp) if usar_voz and not solo_portada else {}
     for i, e in enumerate(guion["escenas"]):
-        audio, palabras = None, []
-        if usar_voz and e.get("locucion"):
-            try:
-                audio, palabras = generar_voz(
-                    e["locucion"], voz_cfg.get("voz", "es-ES-AlvaroNeural"),
-                    voz_cfg.get("velocidad", "+8%"), tmp, f"voz{i}",
-                )
-            except Exception as ex:
-                if not voz_cfg.get("sin_voz_si_falla", False):
-                    sys.exit(f"ERROR al generar la voz (¿hay internet?): {ex}")
-                # modo prueba: sin voz, pero con subtítulos repartidos a ritmo de habla (2,6 palabras/s)
-                print(f"AVISO: sin voz ({type(ex).__name__}). Sigo con subtítulos sin audio.")
-                ws = e["locucion"].split()
-                paso = 1 / 2.6
-                palabras = [{"t": k * paso, "d": paso, "w": w} for k, w in enumerate(ws)]
-                audio = None
-                e = {**e, "duracion": max(float(e.get("duracion", 2.5)), len(ws) * paso + 0.4)}
+        audio, palabras = voces.get(i, (None, []))
+        if audio is None and usar_subs and e.get("locucion"):
+            # sin voz: subtítulos a ritmo de lectura (2,6 palabras/s)
+            ws = e["locucion"].split()
+            palabras = [{"t": k / 2.6, "d": 1 / 2.6, "w": w} for k, w in enumerate(ws)]
+            e = {**e, "duracion": max(float(e.get("duracion", 2.5)), len(ws) / 2.6 + 0.4)}
         dur_voz = len(audio) / SR + 0.25 if audio is not None else 0
         dur = max(float(e.get("duracion", 2.5)), dur_voz)
         escenas.append({**e, "audio": audio, "palabras": palabras, "dur": dur})
@@ -529,7 +612,7 @@ def crear(ruta_guion: Path, solo_portada: bool = False):
         if e.get("video"):
             e["lienzo"] = None
         elif e.get("imagen"):
-            e["lienzo"] = lienzo_escena(cargar_imagen(raiz / e["imagen"]), MARGEN)
+            e["lienzo"] = lienzo_escena(cargar_imagen(raiz / e["imagen"]), MARGEN * DETALLE, e.get("ajuste", "llenar"))
         else:
             e["lienzo"] = None
             e["fondo_gen"] = FondoGenerado(e.get("fondo", guion.get("fondo")), semilla=len(escenas))
@@ -563,6 +646,8 @@ def crear(ruta_guion: Path, solo_portada: bool = False):
     for idx, e in enumerate(escenas):
         n = int(round((e["ini"] + e["dur"]) * FPS)) - int(round(e["ini"] * FPS))
         lector = LectorVideo(raiz / e["video"], float(e.get("desde", 0)), e.get("ajuste", "completo")) if e.get("video") else None
+        planos = planos_de(e, guion)
+        n_plano = n / planos
         for k in range(n):
             t = k / FPS
             p = k / max(1, n - 1)
@@ -576,7 +661,13 @@ def crear(ruta_guion: Path, solo_portada: bool = False):
             elif e["fondo_gen"]:
                 img = e["fondo_gen"].fotograma(e["ini"] + t)
             else:
-                img = fotograma_imagen(e["lienzo"], e.get("movimiento", "zoom_in"), p, ease_in_out(golpe))
+                pl = min(planos - 1, int(k / n_plano))
+                pp = (k - pl * n_plano) / max(1, n_plano - 1)
+                if pl == 0:
+                    img = fotograma_imagen(e["lienzo"], e.get("movimiento", "zoom_in"), min(1.0, pp), ease_in_out(golpe))
+                else:
+                    g = max(0.0, 1 - (k - pl * n_plano) / FPS / 0.18)
+                    img = fotograma_reencuadre(e["lienzo"], pl, min(1.0, pp), ease_in_out(g))
             if e["capa"]:
                 retardo = float(e.get("texto_retardo", 0.1))
                 if t >= retardo:
@@ -604,6 +695,14 @@ def crear(ruta_guion: Path, solo_portada: bool = False):
             seg = e["audio"][: len(pista) - a]
             pista[a:a + len(seg)] += seg
             voz_env[a:a + len(seg)] = 1.0
+    if guion.get("efectos", True):
+        whoosh, pop, ding = sfx_whoosh(), sfx_pop(), sfx_ding()
+        for idx, e in enumerate(escenas):
+            if idx > 0:
+                poner(pista, whoosh, e["ini"] - 0.2, 0.45)
+            if e["capa"] is not None:
+                fuerte = e.get("estilo") in ("dato", "numero")
+                poner(pista, ding if fuerte else pop, e["ini"] + float(e.get("texto_retardo", 0.1)), 0.5)
     musica = guion.get("musica")
     if musica:
         mwav = tmp / "musica.wav"
@@ -633,7 +732,8 @@ def crear(ruta_guion: Path, solo_portada: bool = False):
     # 5. Unir vídeo + audio
     subprocess.run(
         [ffmpeg_exe(), "-y", "-loglevel", "error", "-i", str(video_tmp), "-i", str(audio_wav),
-         "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", str(salida)],
+         "-c:v", "copy", *(["-af", "loudnorm=I=-14:TP=-1.5:LRA=11"] if pico > 0.01 else []),  # volumen de redes
+         "-ar", str(SR), "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", str(salida)],
         check=True,
     )
     shutil.rmtree(tmp, ignore_errors=True)
@@ -645,14 +745,18 @@ def comprobar():
     print("ffmpeg:", ffmpeg_exe())
     for f in ["Anton-Regular.ttf", "Montserrat.ttf"]:
         print("fuente", f, "OK" if (FUENTES / f).exists() else "FALTA")
-    try:
-        import edge_tts  # noqa: F401
-
-        print("voz (edge-tts): OK")
-    except Exception as ex:
-        print("voz: FALTA", ex)
+    with tempfile.TemporaryDirectory() as d:
+        try:
+            generar_voz("Hola", "es-ES-AlvaroNeural", "+0%", Path(d), "p")
+            print("voz online: OK")
+        except Exception as ex:
+            print(f"voz online: no responde ({type(ex).__name__}). No pasa nada: se usará la voz local (descarga 120 MB la primera vez).")
     print("TODO LISTO")
 
+
+for _s in (sys.stdout, sys.stderr):  # la consola de Windows no siempre entiende tildes y símbolos
+    if hasattr(_s, "reconfigure"):
+        _s.reconfigure(encoding="utf-8", errors="replace")
 
 if __name__ == "__main__":
     if len(sys.argv) < 2:

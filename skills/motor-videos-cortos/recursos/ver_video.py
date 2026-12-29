@@ -20,6 +20,12 @@ Uso:
                               [--sin-voz] [--idioma es] [--modelo small]
 """
 import argparse, json, math, os, re, shutil, subprocess, sys
+
+for _f in (sys.stdout, sys.stderr):
+    try:
+        _f.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
@@ -200,7 +206,13 @@ def transcribir(video, idioma, modelo, carpeta):
             out.append({"desde": round(s.start, 2), "hasta": round(s.end, 2), "texto": s.text.strip(),
                         "palabras": [{"t": round(w.start, 2), "w": w.word.strip()} for w in (s.words or [])]})
         wav.unlink(missing_ok=True)
-        return out, f"idioma detectado: {inf.language}"
+        prob = float(getattr(inf, "language_probability", 0) or 0)
+        if idioma:
+            return out, f"idioma fijado: {idioma}"
+        nota = f"idioma detectado: {inf.language} (prob. {prob:.2f})"
+        if prob < 0.8:
+            nota += " · idioma dudoso: revisa o usa --idioma"
+        return out, nota
     except Exception as e:
         return None, f"no se pudo transcribir ({type(e).__name__}: {e})"
 
@@ -312,7 +324,7 @@ def main():
     ap.add_argument("--modo", choices=MODOS, default="normal")
     ap.add_argument("--salida")
     ap.add_argument("--sin-voz", action="store_true")
-    ap.add_argument("--idioma", default="es")
+    ap.add_argument("--idioma", default=None, help="es, en, ... (si no se indica, se detecta solo)")
     ap.add_argument("--modelo", default="small")
     ap.add_argument("--umbral-corte", type=float, default=0.30)
     a = ap.parse_args()

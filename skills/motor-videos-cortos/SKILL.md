@@ -1,6 +1,6 @@
 ---
 name: motor-videos-cortos
-description: Crea vídeos cortos verticales (9:16) pensados para hacerse virales en TikTok, Instagram Reels y YouTube Shorts, sobre cualquier tema y sin grabar nada ni salir en cámara. Elige un formato viral probado (lista, dato curioso, historia, mito o realidad, pregunta), escribe el guion con gancho, pone voz en off IA gratis, subtítulos palabra a palabra, textos animados y fondos animados generados por código, y deja el texto de publicación con hashtags. Úsala cuando pidan "hazme un short/reel/tiktok de…", "vídeo corto viral sobre…", "vídeos para mi canal de curiosidades", "contenido sin mostrar la cara", "serie de vídeos cortos". Para anuncios de un producto en TikTok Shop usa el motor anuncios TikTok.
+description: Crea vídeos cortos verticales (9:16) pensados para hacerse virales en TikTok, Instagram Reels y YouTube Shorts, sobre cualquier tema y sin grabar nada ni salir en cámara. Elige un formato viral probado (lista, dato curioso, historia, mito o realidad, pregunta), escribe el guion con gancho, pone voz en off IA gratis, subtítulos palabra a palabra, textos animados y fondos animados generados por código, y deja el texto de publicación con hashtags. Úsala cuando pidan "hazme un short/reel/tiktok de…", "vídeo corto viral sobre…", "vídeos para mi canal de curiosidades", "contenido sin mostrar la cara", "serie de vídeos cortos". Para anuncios de un producto en TikTok Shop usa el motor TikTok Shop.
 ---
 
 # Motor vídeos cortos
@@ -56,8 +56,12 @@ No busques imágenes tú navegando: lo hace `imagenes.py`.
 4. Si un vídeo encontrado empieza con títulos, pon `"desde": <segundo>` en la escena.
 5. Se monta `guion-1.listo.json` (el que genera el programa). Los créditos quedan en `creditos.txt`.
 
+Si una escena no sale con `--rehacer`, saca 6 candidatas y elige: `uv run "<skill>/recursos/imagenes.py" buscar "Saturn" candidatas/saturno --fuentes nasa`, mira `hoja.jpg` y pon la elegida como `"imagen": "candidatas/saturno/candidata1.jpg"` (el crédito se apunta solo).
+
+Las fotos llenan la pantalla (recortan los lados); si se corta algo importante, `"ajuste": "completo"`. Las que duran casi 3 s o más cambian solas de encuadre cada 2 s; para dejarlas en un solo plano, `"cortes": false`.
+
 Movimientos para fotos: `zoom_in`, `zoom_out`, `izquierda`, `derecha`, `arriba`, `abajo`, `zoom_fuerte`, `girar` (planetas y objetos redondos). Vídeos: `"ajuste": "completo"` (por defecto, se ve entero) o `"llenar"` (recorta los lados).
-Pexels (stock de personas, ciudades, comida…) necesita una clave gratis del propio usuario en la variable `PEXELS_API_KEY`; si no la tiene, se salta solo.
+**Pexels** (personas, ciudades, comida, deporte…) necesita una clave gratis del usuario (pexels.com/api) en la variable `PEXELS_API_KEY`. Si el tema no es espacio, ciencia o historia, recomiéndasela **antes** de buscar: sin ella solo quedan Wikimedia y Openverse, y Openverse admite unas 10 búsquedas al día. Si te la da, guárdala como variable de entorno de su usuario (Windows: `setx PEXELS_API_KEY <clave>`) y no la repitas en el chat.
 
 ## 5. Montar
 ```
@@ -78,9 +82,21 @@ Lee `linea-de-tiempo.md` y **todas** las hojas. Si sale algún tramo de 3 s o m�
 Para cada vídeo: el mp4, la portada y un `publicar.txt` con título/descripción (1–2 líneas con gancho), 3–5 hashtags del nicho y la hora recomendada para publicar. Recuerda al usuario:
 - Marcar el vídeo como **contenido generado con IA** cuando la voz sea sintética (TikTok, YouTube e Instagram lo piden).
 - Créditos: copia en la descripción los de `creditos.txt` que lo pidan (licencias CC BY). Las de la NASA no lo exigen, pero no puede parecer que la NASA respalda el vídeo.
-- Música: solo la de la biblioteca de la propia app o una con derechos. El motor no trae música.
+- Música: solo la de la biblioteca de la propia app o una con derechos. El motor no trae música, pero mezcla la tuya: `"musica": "cancion.mp3"` (se baja sola cuando habla la voz). Efectos de sonido incluidos; se quitan con `"efectos": false`.
 
 ## Si algo falla
-- `ERROR al generar la voz`: no hay internet o el servicio de voz no responde. Reintenta; para una prueba sin voz pon `"sin_voz_si_falla": true` en `voz`.
+- Prueba sin voz (solo subtítulos): `"voz": {"activar": false}`.
+- **La voz online no responde:** no hay que hacer nada, el motor pasa solo a la voz local (`voz_local.py`, modelo libre Kokoro; 120 MB la primera vez). Para usarla siempre (sin internet o con licencia clara para negocios): `"voz": {"proveedor": "local"}`. Voces: em_alex (chico), ef_dora (chica) en español. Avisa al usuario de qué voz se ha usado.
 - Texto que se sale o queda pequeño: acorta la frase (máximo ~8 palabras por texto en pantalla).
 - Un clip o foto no carga: revisa la ruta (relativa a la carpeta del guion).
+
+## Con qué herramientas funciona
+Cuéntaselo al usuario la primera vez, marcando lo que ya tiene. Nada es obligatorio salvo la primera.
+
+| Herramienta | Coste | Qué gana |
+|---|---|---|
+| Claude Code (o Cowork) | Plan de pago de Claude | Imprescindible: monta el vídeo |
+| Pexels (clave) | Gratis | Fotos y clips de personas, ciudades, comida, deporte |
+| vidIQ (conector) | Gratis con límite / de pago | Ver qué temas y ganchos ya funcionan en su nicho |
+| Canva (conector) | Gratis / de pago | Retocar la portada |
+| Motor de vídeos largos y motor TikTok Shop | Aparte | Vídeos para YouTube y anuncios de producto |

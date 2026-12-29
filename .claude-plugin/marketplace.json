@@ -1,8 +1,8 @@
 {
   "name": "motor-videos-cortos",
-  "description": "Motor vídeos cortos, de la tienda de motores de Antonio",
+  "description": "Motor vídeos cortos, de Exprezzion",
   "owner": {
-    "name": "Antonio"
+    "name": "Exprezzion"
   },
   "plugins": [
     {

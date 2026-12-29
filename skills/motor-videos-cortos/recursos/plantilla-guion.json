@@ -1,6 +1,6 @@
 {
   "salida": "video.mp4",
-  "voz": { "activar": true, "voz": "es-ES-AlvaroNeural", "velocidad": "+10%", "sin_voz_si_falla": false },
+  "voz": { "activar": true, "voz": "es-ES-AlvaroNeural", "velocidad": "+10%" },
   "subtitulos": true,
   "barra_progreso": true,
   "fondo": { "tipo": "particulas", "paleta": "noche" },

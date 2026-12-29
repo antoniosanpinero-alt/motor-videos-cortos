@@ -52,7 +52,8 @@ Enséñale al usuario el guion en texto (gancho + locución por escenas) **antes
 No busques imágenes tú navegando: lo hace `imagenes.py`.
 1. En cada escena del guion que no tenga `imagen`/`video` propio, escribe `"buscar": "<2-4 palabras EN INGLÉS de lo que se ve>"` (p. ej. `"Venus planet"`, `"Saturn Cassini"`, `"ancient Rome forum"`). Para clip en movimiento añade `"buscar_video": true`. Espacio y ciencia: `"fuentes": ["nasa", "wikimedia", "openverse"]`.
 2. Ejecuta: `uv run "<skill>/recursos/imagenes.py" guion guion-1.json`
-3. Mira **solo** `hoja-escenas.jpg` (una miniatura por escena). Si alguna no encaja (no muestra lo que se dice, tiene texto incrustado, es un gráfico), cambia su `buscar` y repite solo esa: `... guion guion-1.json --rehacer 3,5`. Las demás se reutilizan sin volver a buscar.
+3. **Obligatorio antes de montar:** abre `hoja-escenas.jpg` y repasa escena por escena, empezando por las que el programa marca como DUDOSA. El buscador solo lee títulos: a veces trae algo que comparte una palabra y no tiene nada que ver (pides "Kennedy" y sale el Centro Kennedy). Apunta para cada una qué se ve y si es lo que dice la voz. No vale si es otra persona, un mapa, un gráfico, un dibujo, tiene texto incrustado o está borrosa. Cambia su `buscar` (nombre propio + qué es + año: `"John F. Kennedy Rice University 1962"`, `"Saturn V launch"`) y repite solo esas: `... guion guion-1.json --rehacer 3,5`. Vuelve a mirar la hoja. No montes con ninguna foto equivocada.
+   **Personas concretas:** nunca pongas el nombre de alguien sobre la foto de otro. Si tras 2 intentos no sale esa persona, enseña otra cosa cierta (su cohete, el lugar, un objeto) y quita el nombre del rótulo.
 4. Si un vídeo encontrado empieza con títulos, pon `"desde": <segundo>` en la escena.
 5. Se monta `guion-1.listo.json` (el que genera el programa). Los créditos quedan en `creditos.txt`.
 

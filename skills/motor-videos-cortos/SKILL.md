@@ -25,17 +25,11 @@ Luego: `uv run "<ruta de esta skill>/recursos/motor.py" comprobar` → tiene que
 3. **Formato** (si no lo sabe, elígelo tú con `recursos/formatos.md`).
 4. **Voz:** chico, chica o sin voz. Idioma y acento.
 5. **Material propio (opcional):** fotos o clips suyos con derechos. Si no tiene, fondos generados.
-6. **¿Busco virales** de su nicho para copiar gancho y estructura? (Recomiéndalo la primera vez.)
+6. **Idea de gancho o de estilo (opcional):** que te la cuente con sus palabras.
 
 ## 2. Investigar
 - **Datos:** todo dato que salga en el vídeo tiene que ser verdad. Si tienes búsqueda web, comprueba cada cifra en al menos una fuente fiable; si no puedes comprobarla, no la uses o dilo como "se calcula que…". Nunca inventes datos, citas ni estudios.
-- **Virales (si dijo que sí):**
-  ```
-  uv run "<skill>/recursos/virales.py" buscar "<nicho> shorts"
-  uv run "<skill>/recursos/virales.py" analizar "<enlace>" "<proyecto>/referencias/ref-1"
-  ```
-  Mira las hojas de fotogramas, saca gancho, estructura, ritmo y cierre. Se copia la **estructura**, nunca el contenido, la voz ni las imágenes de otro.
-  Para la referencia que más te guste, pásala también por `ver_video.py` (ver `recursos/revisar-video.md`): da movimiento y volumen segundo a segundo, útil para copiar el ritmo.
+- **Gancho y estructura:** salen de `recursos/formatos.md`. Este motor **no descarga vídeos de otras personas** ni usa sus imágenes, su voz o sus frases. Si el usuario te pasa el enlace de un vídeo ajeno, pídele que te cuente qué le gusta y escribe algo propio.
 
 ## 3. Guion
 Lee `recursos/formatos.md` y escribe `guion-N.json` siguiendo `recursos/plantilla-guion.json`:

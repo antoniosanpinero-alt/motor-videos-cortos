@@ -33,7 +33,7 @@
   - **Barra de progreso** abajo (retiene: se ve cuánto falta).
   - Modo prueba sin voz (`sin_voz_si_falla`) con subtítulos a ritmo de habla.
 - `recursos/formatos.md`: 7 formatos virales, ganchos y reglas de retención. Regla dura: los datos se comprueban, nada inventado.
-- Buscador/analizador de virales (`virales.py`) reutilizado del motor de anuncios.
+- (1 ene 2027) Quitado el buscador/analizador de vídeos ajenos: las plataformas de cobro no admiten descargadores. No volver a meterlo.
 
 ## Prueba
 `pruebas/espacio/`: "4 datos del espacio que te van a romper la cabeza" (40 s). Vista previa pequeña en el repo; el vídeo a tamaño real en la carpeta del proyecto `motor-videos-cortos/prueba-espacio-sin-voz.mp4`.

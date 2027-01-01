@@ -40,11 +40,6 @@ uv run "<skill>/recursos/ver_video.py" "<carpeta>/VIDEO.mp4" --modo normal
 3. Al entregar, dile al usuario la nota final y los 3 cambios que más subirían el vídeo. No escondas fallos.
 4. Borra `VIDEO_analisis/` al terminar si el usuario no lo quiere guardar (pesa varios MB).
 
-## Analizar vídeos de referencia
-`ver_video.py` también sirve para referencias (más detalle que `virales.py analizar`: movimiento y volumen por segundo
-y fotogramas cada pocos décimas). Pásale directamente el enlace (YouTube, TikTok, Instagram): lo descarga solo a 1080p con sonido.
-Saca la estructura plano a plano y la receta replicable; copia estructuras, nunca contenido.
-
 ## Límites
 - Algo que dure menos de ~0,5 s puede caer entre dos fotogramas: usa `--modo detalle` si importa.
 - No "oye" la música: la deduce del volumen. No reconoce canciones ni voces.

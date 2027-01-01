@@ -5,7 +5,6 @@
 #   "imageio-ffmpeg>=0.5",
 #   "faster-whisper>=1.0",
 #   "numpy",
-#   "yt-dlp",
 # ]
 # ///
 """
@@ -16,7 +15,7 @@ mide el volumen segundo a segundo, transcribe la voz con tiempos y lo junta
 todo en una línea de tiempo (linea-de-tiempo.md) + hojas de contacto.
 
 Uso:
-    uv run ver_video.py VIDEO_O_ENLACE [--modo rapido|normal|detalle] [--salida CARPETA]
+    uv run ver_video.py VIDEO.mp4 [--modo rapido|normal|detalle] [--salida CARPETA]
                               [--sin-voz] [--idioma es] [--modelo small]
 """
 import argparse, json, math, os, re, shutil, subprocess, sys
@@ -287,28 +286,6 @@ def linea_de_tiempo(meta, lista_cortes, fotos, hojas, vol, sil, voz, nota_voz, m
         L.append(" ".join(f"{v['s']}s:{v['lufs']}" for v in vol))
     return "\n".join(L) + "\n"
 
-# ---------- 0. descargar enlaces ----------
-
-def descargar(url, carpeta):
-    """Baja un enlace (YouTube, TikTok, Instagram…) a 1080p como máximo, con sonido, en mp4."""
-    import yt_dlp
-    carpeta.mkdir(parents=True, exist_ok=True)
-    opciones = {
-        "outtmpl": str(carpeta / "%(id)s.%(ext)s"),
-        "format": "bv*+ba/b",
-        "format_sort": ["res:1080", "ext:mp4:m4a"],
-        "merge_output_format": "mp4",
-        "ffmpeg_location": FF,
-        "noplaylist": True,
-        "quiet": True, "no_warnings": True,
-    }
-    with yt_dlp.YoutubeDL(opciones) as y:
-        inf = y.extract_info(url, download=True)
-        ruta = Path(y.prepare_filename(inf)).with_suffix(".mp4")
-    if not ruta.exists():
-        sys.exit(f"No se pudo descargar: {url}")
-    return ruta
-
 # ---------- main ----------
 
 MODOS = {  # intervalo base (s) según duración, lado de imagen, máximo de fotogramas
@@ -331,12 +308,8 @@ def main():
 
     FF = ffmpeg_bin()
     if re.match(r"https?://", a.video):
-        print("[0/5] Descargando el enlace (máx. 1080p, con sonido)…")
-        destino = Path(a.salida).parent if a.salida else Path.cwd() / "referencias"
-        video = descargar(a.video, destino).resolve()
-        print(f"      → {video}")
-    else:
-        video = Path(a.video).resolve()
+        sys.exit("Este programa solo revisa archivos de vídeo de tu ordenador, no enlaces.")
+    video = Path(a.video).resolve()
     if not video.exists():
         sys.exit(f"No existe: {video}")
     salida = Path(a.salida) if a.salida else video.parent / f"{video.stem}_analisis"
